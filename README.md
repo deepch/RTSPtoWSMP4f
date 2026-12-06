@@ -1,77 +1,169 @@
 # RTSPtoWSMP4f
 
-RTSP Stream to WebBrowser MSE over WebSocket based MP4f segments
+Watch RTSP cameras in a browser through a WebSocket. The server repackages
+the camera's H.264/H.265 and AAC into fragmented MP4 and the page plays it
+with Media Source Extensions. One small Go binary, no ffmpeg, no
+transcoding, no WebRTC ports to open: everything goes over the HTTP port.
 
-full native! not use ffmpeg or gstreamer
+> Lower latency over UDP: [RTSPtoWebRTC](https://github.com/deepch/RTSPtoWebRTC).
+> HLS, a REST API and more protocols: [RTSPtoWeb](https://github.com/deepch/RTSPtoWeb).
 
-if you need RTSPtoWebRTC use https://github.com/deepch/RTSPtoWebRTC
+<p align="center">
+  <img src="doc/img/desktop-player.jpg" alt="Player in a desktop browser" width="74%">
+  &nbsp;
+  <img src="doc/img/mobile-player.jpg" alt="Player on a phone" width="22%">
+</p>
 
-![RTSPtoWSMP4f image](doc/demo4.png)
+- **One port.** Pages and video share the HTTP port, so it works through
+  any reverse proxy, VPN or tunnel that passes WebSockets.
+- **Instant start.** Always-on cameras keep their last GOP; a new viewer
+  gets a picture in about 0.1 s and plays about 0.1–0.3 s behind live.
+- **H.264, H.265, AAC, Opus** passed through as fMP4. Audio the browser
+  cannot play (G.711) is dropped and the video still plays.
+- **RTSP over TCP, UDP or TLS**, MPEG-TS over RTP, reconnects that do not
+  interrupt the player.
+- **Grid, embed, mobile.** All cameras on one page, a bare player for
+  iframes, iPhone support through ManagedMediaSource (iOS 17.1+).
 
+| Guide | Architecture | API |
+|---|---|---|
+| [install, recipes, UI, embedding, troubleshooting](doc/guide.md) | [diagrams of the data flow and lifecycle](doc/architecture.md) | [the WebSocket protocol, endpoints, a minimal player](doc/api.md) |
 
-### Download Source
+## Quick start
 
-1. Download source
-   ```bash 
-   $ git clone https://github.com/deepch/RTSPtoWSMP4f  
-   ```
-3. CD to Directory
-   ```bash
-    $ cd RTSPtoWSMP4f/
-   ```
-4. Test Run
-   ```bash
-    $ GO111MODULE=on go run *.go
-   ```
-5. Open Browser
-    ```bash
-    open web browser http://127.0.0.1:8083 work chrome, safari, firefox
-    ```
+Requires Go 1.26 or newer.
+
+```bash
+git clone https://github.com/deepch/RTSPtoWSMP4f
+cd RTSPtoWSMP4f
+# put your camera URL into config.json
+go run .
+```
+
+Open <http://127.0.0.1:8083>. The web UI is embedded into the binary, so a
+built binary runs from any directory:
+
+```bash
+CGO_ENABLED=0 go build -o rtsptowsmp4f .
+./rtsptowsmp4f -config /etc/rtsptowsmp4f.json
+```
+
+Docker:
+
+```bash
+docker build -t rtsptowsmp4f .
+docker run -p 8083:8083 -v $PWD/config.json:/app/config.json rtsptowsmp4f
+```
+
+## How it works
+
+```mermaid
+flowchart LR
+    cam["camera"] -- "RTSP" --> hub["relay.Hub<br/>one session per camera"]
+    hub --> gop[("GOP cache")]
+    gop --> m1["fMP4 muxer"] -- "WebSocket" --> b1["browser<br/>MSE"]
+    gop --> m2["fMP4 muxer"] -- "WebSocket" --> b2["browser<br/>MSE"]
+```
+
+1. The player opens `ws://server/stream/ws/{name}`. This starts an
+   on-demand stream and waits until its codecs are known.
+2. The server sends the MIME codecs (`avc1.64001F,mp4a.40.2`), the fMP4
+   init segment, then one fragment per video frame.
+3. The page creates a `SourceBuffer` for those codecs and appends every
+   fragment. It keeps playback close to the live edge and trims what was
+   played.
+4. A viewer of an always-on stream starts at the newest key frame (the
+   stream keeps its last GOP); an on-demand stream starts at the next one.
+   A viewer that falls behind skips to a newer key frame, so a slow phone
+   never slows the camera or the other viewers.
+5. When the camera drops, the server reconnects. With the same codecs the
+   WebSocket stays open and the picture continues; with new codecs the
+   server closes it and the player starts over with a new init segment.
+
+The code is two packages on top of [vdk](https://github.com/deepch/vdk):
+
+| Package | Job |
+|---|---|
+| `internal/config` | `config.json`: parse, defaults, validation |
+| `internal/server` | pages, WebSocket, packets → vdk `format/fmp4` fragments |
+| vdk `av/relay` | RTSP sessions (vdk `format/rtsp`), reconnects, fan-out to viewers |
 
 ## Configuration
 
-### Edit file config.json
-
-format:
-
-```bash
+```json
 {
   "server": {
-    "http_port": ":8083"
+    "http_port": ":8083",
+    "cross_origin_domains": []
   },
   "streams": {
-   "H264_AAC": {
-      "url": "rtsp://wowzaec2demo.streamlock.net/vod/mp4:BigBuckBunny_115k.mov"
+    "garage": {
+      "url": "rtsp://user:password@192.168.1.10:554/Streaming/Channels/101",
+      "on_demand": true,
+      "disable_audio": false,
+      "udp": false,
+      "insecure_tls": false,
+      "max_viewers": 0,
+      "debug": false
     }
   }
 }
 ```
 
+| Key | Meaning |
+|---|---|
+| `http_port` | listen address, `:8083` or `127.0.0.1:8083` |
+| `cross_origin_domains` | origins allowed to use the API and the WebSocket from other sites. Empty: any origin |
+| `url` | `rtsp://` or `rtsps://` URL. Percent-encode special characters in the password (`@` → `%40`). Vendor URLs: [guide](doc/guide.md#camera-urls) |
+| `on_demand` | connect to the camera only while somebody watches |
+| `disable_audio` | do not set up the audio track |
+| `udp` | ask the camera for RTP over UDP instead of TCP |
+| `insecure_tls` | `rtsps://`: accept the camera's self-signed certificate |
+| `max_viewers` | browsers watching at once, 0 for no limit |
+| `debug` | log the RTSP dialogue |
+
+Unknown keys are reported at start-up. Without a config file the server
+starts with no cameras (play by URL only); `-listen :8083` sets the
+address, `-config path` selects the file.
+
+## Endpoints
+
+| Request | Answer |
+|---|---|
+| `GET /` | redirect to the first stream's player |
+| `GET /stream/player/{name}` | player page; `?embed=1` is the bare player for an `<iframe>` |
+| `GET /grid` | every camera on one page; `?streams=a,b` picks some |
+| `GET /streams` | the streams as JSON |
+| `GET /stream/ws/{name}` | the WebSocket |
+| `GET /stream/ws?url=rtsp://...` | the WebSocket for any RTSP URL |
+| `GET /ws/live?suuid={name}` | the WebSocket at the address of earlier versions |
+
+The message format, close codes and a 40-line player are in
+[doc/api.md](doc/api.md). `/stream/ws?url=` connects to whatever URL the
+client sends; do not expose it to untrusted networks.
+
 ## Limitations
 
-Video Codecs Supported: H264 all profiles, H265 work only safari and (IE hw video card)
+- **Codecs.** Video: H.264, H.265. Audio: AAC, Opus. G.711 and other audio
+  is dropped; MJPEG is not supported.
+- **H.265 needs browser support**: Safari, Chrome and Edge with a
+  hardware decoder. Firefox has none; the player says so. Use H.264 for
+  every browser.
+- **TCP latency.** A WebSocket is TCP: on a lossy network the picture
+  waits for retransmissions instead of skipping. The player catches up
+  afterwards. For the lowest latency on bad networks use RTSPtoWebRTC.
+- **No recording, no rewind.** The server keeps one GOP per stream.
 
-Audio Codecs Supported: AAC
+## Development
 
-## Test
+```bash
+go test -race ./...
+```
 
-CPU usage 0.2% one core cpu intel core i7 / stream
+The tests mux real H.264, H.265 and AAC clips and check the output with
+`ffprobe` when it is installed, and run the WebSocket against a fake camera.
 
-## Team
+## License
 
-Deepch - https://github.com/deepch streaming developer
-
-Dmitry - https://github.com/vdalex25 web developer
-
-## Other Example
-
-Examples of working with video on golang
-
-- [RTSPtoWeb](https://github.com/deepch/RTSPtoWeb)
-- [RTSPtoWebRTC](https://github.com/deepch/RTSPtoWebRTC)
-- [RTSPtoWSMP4f](https://github.com/deepch/RTSPtoWSMP4f)
-- [RTSPtoImage](https://github.com/deepch/RTSPtoImage)
-- [RTSPtoHLS](https://github.com/deepch/RTSPtoHLS)
-- [RTSPtoHLSLL](https://github.com/deepch/RTSPtoHLSLL)
-
-[![paypal.me/AndreySemochkin](https://ionicabizau.github.io/badges/paypal.svg)](https://www.paypal.me/AndreySemochkin) - You can make one-time donations via PayPal. I'll probably buy a ~~coffee~~ tea. :tea:
+MIT. Authors: [deepch](https://github.com/deepch) (streaming),
+[vdalex25](https://github.com/vdalex25) (web).
