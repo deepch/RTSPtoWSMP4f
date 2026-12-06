@@ -2,3 +2,6 @@
 .idea/
 
 bin/
+/dist/
+/rtsptowsmp4f
+/rtsptowsmp4f.exe

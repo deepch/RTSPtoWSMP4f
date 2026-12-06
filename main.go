@@ -7,6 +7,7 @@ import (
 	"embed"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"io/fs"
 	"log"
@@ -25,10 +26,16 @@ import (
 //go:embed web
 var webFS embed.FS
 
+// version is set at build time: -ldflags "-X main.version=v1.2.3".
+var version = "dev"
+
+// errExit ends the program without an error (-version, -h).
+var errExit = errors.New("exit")
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, os.Args[1:], os.Stderr); err != nil {
+	if err := run(ctx, os.Args[1:], os.Stderr); err != nil && !errors.Is(err, errExit) {
 		log.Fatal(err)
 	}
 }
@@ -92,9 +99,18 @@ func loadConfig(args []string, stderr io.Writer) (*config.Config, error) {
 	fl.SetOutput(stderr)
 	path := fl.String("config", "config.json", "path to the config file")
 	listen := fl.String("listen", config.DefaultAddr, "HTTP listen address, used without a config file")
+	showVersion := fl.Bool("version", false, "print the version and exit")
 	if err := fl.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil, errExit
+		}
 		return nil, err
 	}
+	if *showVersion {
+		fmt.Println("rtsptowsmp4f", version)
+		return nil, errExit
+	}
+	log.Printf("rtsptowsmp4f %s", version)
 	explicit := false
 	fl.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "config" })
 

@@ -31,28 +31,36 @@ transcoding, no WebRTC ports to open: everything goes over the HTTP port.
 
 ## Quick start
 
-Requires Go 1.26 or newer.
+Download the archive for your system from
+[Releases](https://github.com/deepch/RTSPtoWSMP4f/releases/latest), unpack it, put your camera URL into
+`config.json` and start it:
+
+```bash
+tar -xzf rtsptowsmp4f_v1.0.0_linux_amd64.tar.gz
+cd rtsptowsmp4f_v1.0.0_linux_amd64
+./rtsptowsmp4f
+```
+
+Open <http://127.0.0.1:8083>.
+
+There are builds for Linux (x86, ARM, MIPS, RISC-V and more), Windows, macOS, FreeBSD,
+OpenBSD and NetBSD ([which archive](doc/guide.md#download)).
+Each binary is self-contained: the web UI is embedded, nothing else is
+needed. `./rtsptowsmp4f -version` prints the version.
+
+Docker, for `linux/amd64`, `linux/arm64` and `linux/arm/v7`:
+
+```bash
+docker run -p 8083:8083 -v $PWD/config.json:/app/config.json ghcr.io/deepch/rtsptowsmp4f
+```
+
+From source, with Go 1.26 or newer:
 
 ```bash
 git clone https://github.com/deepch/RTSPtoWSMP4f
 cd RTSPtoWSMP4f
-# put your camera URL into config.json
-go run .
-```
-
-Open <http://127.0.0.1:8083>. The web UI is embedded into the binary, so a
-built binary runs from any directory:
-
-```bash
-CGO_ENABLED=0 go build -o rtsptowsmp4f .
+make build        # or: go run .
 ./rtsptowsmp4f -config /etc/rtsptowsmp4f.json
-```
-
-Docker:
-
-```bash
-docker build -t rtsptowsmp4f .
-docker run -p 8083:8083 -v $PWD/config.json:/app/config.json rtsptowsmp4f
 ```
 
 ## How it works
@@ -157,11 +165,18 @@ client sends; do not expose it to untrusted networks.
 ## Development
 
 ```bash
-go test -race ./...
+make check        # gofmt, go vet, tests with the race detector
+make dist         # release archives for every platform in dist/
+make help         # all targets
 ```
 
 The tests mux real H.264, H.265 and AAC clips and check the output with
 `ffprobe` when it is installed, and run the WebSocket against a fake camera.
+
+A release is a tag: `git tag v1.2.3 && git push origin v1.2.3`. The
+Release workflow tests, builds the archives for every platform, attaches
+them with `SHA256SUMS` to a GitHub release and pushes the Docker image
+to `ghcr.io/deepch/rtsptowsmp4f` (tags `1.2.3`, `1.2`, `1`, `latest`).
 
 ## License
 

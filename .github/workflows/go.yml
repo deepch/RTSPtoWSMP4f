@@ -24,10 +24,8 @@ jobs:
         run: go vet ./...
       - name: Tests with the race detector
         run: go test -race ./...
-      - name: Cross-compile
-        run: |
-          for target in linux/amd64 linux/arm64 linux/arm windows/amd64 windows/386 darwin/arm64; do
-            CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -o /dev/null . || exit 1
-          done
-      - name: Docker image builds
-        run: docker build -t rtsptowsmp4f .
+      - name: Release archives for every platform
+        run: make dist VERSION=ci
+      - uses: docker/setup-buildx-action@v4
+      - name: Docker image for every platform
+        run: docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 .
