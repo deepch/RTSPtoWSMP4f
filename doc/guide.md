@@ -16,25 +16,60 @@ inside is in [architecture.md](architecture.md), the endpoints in
 
 ## Install
 
+### Download
+
+Archives for every release are on the
+[Releases](https://github.com/deepch/RTSPtoWSMP4f/releases/latest) page:
+
+| Archive | For |
+|---|---|
+| `linux_amd64` | Linux on x86-64 PCs and servers |
+| `linux_386` | Linux on 32-bit x86 |
+| `linux_arm64` | Raspberry Pi 3/4/5 with a 64-bit OS, ARM servers, most ARM NAS and TV boxes |
+| `linux_armv7` | Raspberry Pi 2/3/4 with a 32-bit OS, older ARM boards |
+| `linux_armv6` | Raspberry Pi Zero and 1 |
+| `linux_mips`, `linux_mipsle` | MIPS routers (OpenWrt); soft float, so no FPU is needed |
+| `linux_mips64`, `linux_mips64le`, `linux_riscv64`, `linux_loong64`, `linux_ppc64le`, `linux_s390x` | other Linux CPUs |
+| `windows_amd64`, `windows_386`, `windows_arm64` | Windows (`.zip`) |
+| `darwin_arm64`, `darwin_amd64` | macOS on Apple silicon, on Intel |
+| `freebsd_*`, `openbsd_*`, `netbsd_*` | the BSDs; `freebsd_amd64` also for pfSense and OPNsense |
+
+Each archive holds the binary, a sample `config.json`, the README and the
+license. Check a download against `SHA256SUMS`:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+macOS refuses to start an unsigned program downloaded from the internet;
+clear the quarantine flag once:
+
+```bash
+xattr -d com.apple.quarantine ./rtsptowsmp4f
+```
+
 ### From source
 
 ```bash
 git clone https://github.com/deepch/RTSPtoWSMP4f
 cd RTSPtoWSMP4f
-CGO_ENABLED=0 go build -trimpath -o rtsptowsmp4f .
+make build
 ./rtsptowsmp4f -config config.json
 ```
 
 The binary has the web UI inside and no dependencies; copy it anywhere.
-`build.cmd` cross-compiles for Windows, Linux (x86, ARM) and macOS.
+`make dist` builds the release archives for every platform into `dist/`.
 
 ### Docker
 
 ```bash
-docker build -t rtsptowsmp4f .
 docker run -d --name cams -p 8083:8083 \
-  -v $PWD/config.json:/app/config.json rtsptowsmp4f
+  -v $PWD/config.json:/app/config.json ghcr.io/deepch/rtsptowsmp4f:1
 ```
+
+Images: `linux/amd64`, `linux/arm64` and `linux/arm/v7`. Tags `latest`, `1`, `1.0`, `1.0.0` follow the
+releases; pin a full version for reproducible deployments. To build the
+image yourself: `make docker`.
 
 Only the HTTP port is needed: video goes over the same connection as the
 page.
