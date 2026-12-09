@@ -1,4 +1,4 @@
-github.com/coder/websocket v1.8.15 h1:6B2JPeOGlpff2Uz6vOEH1Vzpi0iUz20A+lPVhPHtNUA=
-github.com/coder/websocket v1.8.15/go.mod h1:NX3SzP+inril6yawo5CQXx8+fk145lPDC6pumgx0mVg=
+github.com/coder/websocket v1.8.16 h1:3u7G2/C4IF5ncN2CgWFzJDxi6r2YcAkrH4iuhW9Ufwo=
+github.com/coder/websocket v1.8.16/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
 github.com/deepch/vdk v0.0.34 h1:H8wFe1RtJ1rwTGUYhmHs3qOBE+lBpo/7vLRs/rdDGoM=
 github.com/deepch/vdk v0.0.34/go.mod h1:nJDXosRfdN5uuemS7cDh8MD4zFTsAJDIBL5Owa+h0IQ=
