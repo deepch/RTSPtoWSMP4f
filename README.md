@@ -173,7 +173,7 @@ make help         # all targets
 The tests mux real H.264, H.265 and AAC clips and check the output with
 `ffprobe` when it is installed, and run the WebSocket against a fake camera.
 
-A release is a tag: `git tag v1.2.3 && git push origin v1.2.3`. The
+Publish a GitHub release for a version tag such as `v1.2.3`. The
 Release workflow tests, builds the archives for every platform, attaches
 them with `SHA256SUMS` to a GitHub release and pushes the Docker image
 to `ghcr.io/deepch/rtsptowsmp4f` (tags `1.2.3`, `1.2`, `1`, `latest`).
