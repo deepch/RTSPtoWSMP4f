@@ -1,5 +1,5 @@
-github.com/coder/websocket v1.8.16 h1:3u7G2/C4IF5ncN2CgWFzJDxi6r2YcAkrH4iuhW9Ufwo=
-github.com/coder/websocket v1.8.16/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
+github.com/coder/websocket v1.8.17 h1:nA5x7JVYEZI8GU0EG97skw9fhLA7pmsODOSM8En1JdU=
+github.com/coder/websocket v1.8.17/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
 github.com/datarhei/gosrt v0.14.0 h1:SDj+hBtiaUf3fRsz7ZK0nQenAnfTSo5GLopKd9YyI5k=
 github.com/datarhei/gosrt v0.14.0/go.mod h1:KcSQcBYo0njTRDAXDRsUv+3/oFes5CiNE/b5Nkb24EY=
 github.com/deepch/vdk v0.0.36 h1:Zpxo/PCw7+x94G/DbiytLSR6HjmgWiE6JzKPzOLAySQ=
