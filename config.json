@@ -5,7 +5,7 @@
   "streams": {
     "H264_AAC": {
       "on_demand": false,
-      "url": "rtsp://171.25.232.236/12d525bc9f014e209c1280bc0d46a87e"
+      "url": "rtsp://127.0.0.1:8554/demo"
     }
   }
 }
